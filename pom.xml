@@ -98,7 +98,7 @@
         <slf4j.version>2.0.20</slf4j.version>
         <!-- Metrics -->
         <dropwizard.metrics.version>4.2.40</dropwizard.metrics.version>
-        <micrometer.version>1.17.2</micrometer.version>
+        <micrometer.version>1.18.0</micrometer.version>
         <!-- Other -->
         <byte-buddy.version>1.18.17</byte-buddy.version>
         <commons-io.version>2.22.0</commons-io.version>
@@ -107,7 +107,7 @@
         <javassist.version>3.33.0-GA</javassist.version>
         <eaio-uuid.version>3.2</eaio-uuid.version>
         <!-- Reactive -->
-        <projectreactor.version>3.8.8</projectreactor.version>
+        <projectreactor.version>3.9.0</projectreactor.version>
         <reactive.streams.spec.version>1.0.4</reactive.streams.spec.version>
         <!-- Serialization -->
         <avro.version>1.12.2</avro.version>
