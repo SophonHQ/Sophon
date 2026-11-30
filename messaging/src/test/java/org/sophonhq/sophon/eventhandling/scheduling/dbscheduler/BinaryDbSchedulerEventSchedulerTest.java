@@ -20,7 +20,7 @@ package org.sophonhq.sophon.eventhandling.scheduling.dbscheduler;
 import com.github.kagkarlsson.scheduler.task.Execution;
 import com.github.kagkarlsson.scheduler.task.Task;
 import com.github.kagkarlsson.scheduler.task.TaskInstance;
-import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.*;
 
 import java.time.Duration;
 import java.time.Instant;
@@ -54,12 +54,12 @@ class BinaryDbSchedulerEventSchedulerTest extends AbstractDbSchedulerEventSchedu
             TaskInstance<DbSchedulerBinaryEventData> instance =
                     DbSchedulerEventScheduler.binaryTask(supplier)
                                              .instance("id", new DbSchedulerBinaryEventData());
-            scheduler.schedule(instance, Instant.now());
+            scheduler.scheduleIfNotExists(instance, Instant.now());
             await().atMost(Duration.ofSeconds(1L)).untilAsserted(
                     () -> {
                         List<Execution> failures = scheduler.getFailingExecutions(Duration.ofHours(1L));
                         assertThat(failures).hasSize(1);
-                        assertThat(failures.get(0).lastFailure).isNotNull();
+                        assertThat(failures.getFirst().lastFailure).isNotNull();
                     }
             );
         } finally {

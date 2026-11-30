@@ -61,7 +61,7 @@ class DbSchedulerDeadlineManagerTest {
             TaskInstance<DbSchedulerBinaryDeadlineDetails> instance =
                     DbSchedulerDeadlineManager.binaryTask(supplier)
                                               .instance("id", new DbSchedulerBinaryDeadlineDetails());
-            scheduler.schedule(instance, Instant.now());
+            scheduler.scheduleIfNotExists(instance, Instant.now());
             await().atMost(Duration.ofSeconds(1L)).untilAsserted(
                     () -> {
                         List<Execution> failures = scheduler.getFailingExecutions(Duration.ofHours(1L));
@@ -83,7 +83,7 @@ class DbSchedulerDeadlineManagerTest {
             TaskInstance<DbSchedulerHumanReadableDeadlineDetails> instance =
                     DbSchedulerDeadlineManager.humanReadableTask(supplier)
                                               .instance("id", new DbSchedulerHumanReadableDeadlineDetails());
-            scheduler.schedule(instance, Instant.now());
+            scheduler.scheduleIfNotExists(instance, Instant.now());
             await().atMost(Duration.ofSeconds(1L)).untilAsserted(
                     () -> {
                         List<Execution> failures = scheduler.getFailingExecutions(Duration.ofHours(1L));

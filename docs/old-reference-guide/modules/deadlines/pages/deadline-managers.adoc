@@ -179,7 +179,7 @@ public DeadlineManager deadlineManager(
 }
 ----
 
-Spring Boot users who want to use the db-scheduler deadline manager can add https://mvnrepository.com/artifact/com.github.kagkarlsson/db-scheduler-spring-boot-starter[`db-scheduler-spring-boot-starter`] as a dependency.
+Spring Boot users who want to use the db-scheduler deadline manager can add https://mvnrepository.com/artifact/com.github.kagkarlsson/db-scheduler-spring-boot-4-starter[`db-scheduler-spring-boot-4-starter`] as a dependency.
 This will make a `Scheduler` bean available, which the auto-configuration can use to create a `DbSchedulerDeadlineManager`.
 Alternatively, the bean can be configured like this:
 

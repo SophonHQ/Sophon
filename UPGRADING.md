@@ -21,6 +21,12 @@ application from Axon Framework 4 to Sophon, read [MIGRATING.md](MIGRATING.md) f
         * Saga store: `org.sophonhq.sophon.modelling.saga.repository.jpa.SagaEntry` and
           `org.sophonhq.sophon.modelling.saga.repository.jpa.AssociationValueEntry`.
         * Dead-letter queue: `org.sophonhq.sophon.eventhandling.deadletter.jpa.DeadLetterEntry`.
+* If your application uses db-scheduler, move it to db-scheduler 17. Sophon 2.0 runs its tests only on db-scheduler
+  17. db-scheduler 17 does not change its database table.
+    * Read the [db-scheduler upgrade notes](https://github.com/kagkarlsson/db-scheduler/blob/master/UPGRADING.md)
+      for the changes to its API and to its Spring Boot starters.
+    * If you use the db-scheduler Spring Boot starter, use `db-scheduler-spring-boot-4-starter`. The
+      `db-scheduler-spring-boot-starter` artifact is the starter for Spring Boot 3.
 * Upgrade to the latest 1.2.x release first.
 * Compile your application with deprecation warnings enabled (`-Xlint:deprecation`), and replace every deprecated
   Sophon API that it uses. Sophon 2.0 removes every API that 1.x marks as deprecated.

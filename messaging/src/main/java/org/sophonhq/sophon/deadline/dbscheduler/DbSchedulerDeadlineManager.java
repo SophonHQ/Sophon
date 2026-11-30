@@ -24,7 +24,6 @@ import com.github.kagkarlsson.scheduler.exceptions.TaskInstanceNotFoundException
 import com.github.kagkarlsson.scheduler.task.Task;
 import com.github.kagkarlsson.scheduler.task.TaskDescriptor;
 import com.github.kagkarlsson.scheduler.task.TaskInstance;
-import com.github.kagkarlsson.scheduler.task.TaskWithDataDescriptor;
 import com.github.kagkarlsson.scheduler.task.helper.Tasks;
 import org.jobrunr.scheduling.JobScheduler;
 import org.jspecify.annotations.NonNull;
@@ -58,7 +57,6 @@ import org.sophonhq.sophon.serialization.SerializedObject;
 import org.sophonhq.sophon.serialization.Serializer;
 import org.sophonhq.sophon.tracing.NoOpSpanFactory;
 import org.sophonhq.sophon.tracing.Span;
-import org.sophonhq.sophon.tracing.SpanFactory;
 import org.sophonhq.sophon.tracing.SpanScope;
 
 import java.time.Instant;
@@ -105,7 +103,8 @@ public class DbSchedulerDeadlineManager extends AbstractDeadlineManager implemen
      * <p>
      * The {@link TransactionManager} is defaulted to a {@link NoTransactionManager}.
      * <p>
-     * The {@link DeadlineManagerSpanFactory} is defaulted to a {@link DefaultDeadlineManagerSpanFactory} backed by a {@link NoOpSpanFactory}.
+     * The {@link DeadlineManagerSpanFactory} is defaulted to a {@link DefaultDeadlineManagerSpanFactory} backed by a
+     * {@link NoOpSpanFactory}.
      * <p>
      * The {@code useBinaryPojo} and {@code startScheduler} are defaulted to {@code true}.
      * <p>
@@ -156,7 +155,7 @@ public class DbSchedulerDeadlineManager extends AbstractDeadlineManager implemen
             } else {
                 taskInstance = humanReadableTask(deadlineName, deadlineScope, message, taskInstanceId);
             }
-            scheduler.schedule(taskInstance, triggerDateTime);
+            scheduler.scheduleIfNotExists(taskInstance, triggerDateTime);
             logger.debug("Task with id: [{}] was successfully created.", identifier);
         }));
         return identifier;
@@ -243,8 +242,11 @@ public class DbSchedulerDeadlineManager extends AbstractDeadlineManager implemen
                         scheduler.cancel(new DbSchedulerDeadlineToken(scheduleId));
                     } catch (TaskInstanceNotFoundException e) {
                         // handle gracefully
-                        logger.debug("Attempted to cancel task [{}] which does not exist. The task may have already " +
-                                "been canceled or the given schedule identifier is incorrect.", scheduleId);
+                        logger.debug(
+                                "Attempted to cancel task [{}] which does not exist. The task may have already "
+                                        + "been canceled or the given schedule identifier is incorrect.",
+                                scheduleId
+                        );
                     }
                 })
         );
@@ -442,9 +444,9 @@ public class DbSchedulerDeadlineManager extends AbstractDeadlineManager implemen
     /**
      * Builder class to instantiate a {@link DbSchedulerDeadlineManager}.
      * <p>
-     * The {@link TransactionManager} is defaulted to a {@link NoTransactionManager}, the {@link DefaultDeadlineManagerSpanFactory} defaults
-     * to a {@link DefaultDeadlineManagerSpanFactory} backed by a {@link NoOpSpanFactory}. The {@code useBinaryPojo} and {@code startScheduler} are defaulted to
-     * {@code true}.
+     * The {@link TransactionManager} is defaulted to a {@link NoTransactionManager}, the
+     * {@link DefaultDeadlineManagerSpanFactory} defaults to a {@link DefaultDeadlineManagerSpanFactory} backed by a
+     * {@link NoOpSpanFactory}. The {@code useBinaryPojo} and {@code startScheduler} are defaulted to {@code true}.
      * <p>
      * The {@link JobScheduler}, {@link ScopeAwareProvider} and {@link Serializer} are <b>hard requirements</b> and as
      * such should be provided.
@@ -496,8 +498,8 @@ public class DbSchedulerDeadlineManager extends AbstractDeadlineManager implemen
 
         /**
          * Sets the {@link Serializer} used to de-/serialize the {@code payload},
-         * {@link org.sophonhq.sophon.messaging.MetaData} and the {@link ScopeDescriptor} into the {@link DeadlineDetails}
-         * as well as the whole {@link DeadlineDetails} itself.
+         * {@link org.sophonhq.sophon.messaging.MetaData} and the {@link ScopeDescriptor} into the
+         * {@link DeadlineDetails} as well as the whole {@link DeadlineDetails} itself.
          *
          * @param serializer a {@link Serializer} used to de-/serialize the {@code payload},
          *                   {@link org.sophonhq.sophon.messaging.MetaData} and the {@link ScopeDescriptor} into the
@@ -586,7 +588,7 @@ public class DbSchedulerDeadlineManager extends AbstractDeadlineManager implemen
          * Validates whether the fields contained in this Builder are set accordingly.
          *
          * @throws SophonConfigurationException if one field is asserted to be incorrect according to the Builder's
-         *                                    specifications
+         *                                      specifications
          */
         protected void validate() throws SophonConfigurationException {
             assertNonNull(scopeAwareProvider, "The ScopeAwareProvider is a hard requirement and should be provided.");
