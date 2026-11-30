@@ -80,7 +80,7 @@ Optionally, you may set the name of the group that Quartz jobs are scheduled in,
 Spring users can use the `QuartzEventSchedulerFactoryBean` or `SimpleEventSchedulerFactoryBean` for easier configuration.
 It allows you to set the `PlatformTransactionManager` directly.
 
-Spring Boot users who want to use the JobRunr event scheduler can add https://mvnrepository.com/artifact/org.jobrunr/jobrunr-spring-boot-starter[`jobrunr-spring-boot-starter`] as a dependency.
+Spring Boot users who want to use the JobRunr event scheduler can add https://mvnrepository.com/artifact/org.jobrunr/jobrunr-spring-boot-4-starter[`jobrunr-spring-boot-4-starter`] as a dependency.
 When taking the Spring Boot route with JobRunr, be sure to set the `jobrunr.background-job-server.enabled` property to `true` to ensure scheduled events are published as expected.
 In addition, an `EventScheduler` bean configuration needs to be added.
 This should look like:
