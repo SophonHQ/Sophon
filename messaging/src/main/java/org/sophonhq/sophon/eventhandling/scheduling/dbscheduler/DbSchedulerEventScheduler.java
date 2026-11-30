@@ -124,7 +124,7 @@ public class DbSchedulerEventScheduler implements EventScheduler, Lifecycle {
             } else {
                 taskInstance = getHumanReadableTask(taskInstanceId, event);
             }
-            scheduler.schedule(taskInstance, triggerDateTime);
+            scheduler.scheduleIfNotExists(taskInstance, triggerDateTime);
         } catch (Exception e) {
             throw new SchedulingException("An error occurred while scheduling an event.", e);
         }

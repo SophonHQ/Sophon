@@ -54,7 +54,7 @@ class HumanReadableDbSchedulerEventSchedulerTest extends AbstractDbSchedulerEven
             TaskInstance<DbSchedulerHumanReadableEventData> instance =
                     DbSchedulerEventScheduler.humanReadableTask(supplier)
                                              .instance("id", new DbSchedulerHumanReadableEventData());
-            scheduler.schedule(instance, Instant.now());
+            scheduler.scheduleIfNotExists(instance, Instant.now());
             await().atMost(Duration.ofSeconds(1L)).untilAsserted(
                     () -> {
                         List<Execution> failures = scheduler.getFailingExecutions(Duration.ofHours(1L));
