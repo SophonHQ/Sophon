@@ -83,8 +83,6 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CountDownLatch;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
@@ -147,7 +145,6 @@ class DisruptorCommandBusTest {
         MessageHandlerInterceptor<CommandMessage<?>> mockHandlerInterceptor = mock(MessageHandlerInterceptor.class);
         MessageDispatchInterceptor<CommandMessage<?>> mockDispatchInterceptor = mock(MessageDispatchInterceptor.class);
         when(mockDispatchInterceptor.handle(isA(CommandMessage.class))).thenAnswer(new Parameter(0));
-        ExecutorService customExecutor = Executors.newCachedThreadPool();
 
         testSubject = DisruptorCommandBus.builder()
                                          .dispatchInterceptors(singletonList(mockDispatchInterceptor))
@@ -155,7 +152,6 @@ class DisruptorCommandBusTest {
                                          .bufferSize(8)
                                          .producerType(ProducerType.SINGLE)
                                          .waitStrategy(new SleepingWaitStrategy())
-                                         .executor(customExecutor)
                                          .invokerThreadCount(2)
                                          .publisherThreadCount(3)
                                          .build();
@@ -179,9 +175,6 @@ class DisruptorCommandBusTest {
         testSubject.dispatch(command, mockCallback);
 
         testSubject.stop();
-        assertThat(customExecutor.awaitTermination(250, TimeUnit.MILLISECONDS)).isFalse();
-        customExecutor.shutdown();
-        assertThat(customExecutor.awaitTermination(5, TimeUnit.SECONDS)).isTrue();
         InOrder inOrder = inOrder(mockDispatchInterceptor, mockHandlerInterceptor, mockPrepareCommitConsumer,
                                   mockAfterCommitConsumer, mockCleanUpConsumer, mockCallback);
         inOrder.verify(mockDispatchInterceptor).handle(isA(CommandMessage.class));
@@ -190,25 +183,46 @@ class DisruptorCommandBusTest {
         inOrder.verify(mockAfterCommitConsumer).accept(isA(UnitOfWork.class));
         inOrder.verify(mockCleanUpConsumer).accept(isA(UnitOfWork.class));
 
-        verify(mockCallback).onResult(eq(command), any());
+        verify(mockCallback, timeout(5000)).onResult(eq(command), any());
+    }
+
+    @Test
+    void threadFactoryCreatesInvokerPublisherAndCallbackThreads() {
+        AtomicInteger createdThreads = new AtomicInteger();
+        testSubject = DisruptorCommandBus.builder()
+                                         .threadFactory(runnable -> {
+                                             createdThreads.incrementAndGet();
+                                             return new Thread(runnable);
+                                         })
+                                         .invokerThreadCount(2)
+                                         .publisherThreadCount(3)
+                                         .build();
+        testSubject.subscribe(StubCommand.class.getName(), stubHandler);
+        stubHandler.setRepository(
+                testSubject.createRepository(eventStore, new GenericAggregateFactory<>(StubAggregate.class))
+        );
+        //noinspection unchecked
+        CommandCallback<Object, Object> mockCallback = mock(CommandCallback.class);
+
+        testSubject.dispatch(asCommandMessage(new StubCommand(aggregateIdentifier)), mockCallback);
+
+        verify(mockCallback, timeout(5000)).onResult(any(), any());
+        assertThat(createdThreads).hasValue(6);
     }
 
     @Test
     void publishUnsupportedCommand() {
-        ExecutorService customExecutor = Executors.newCachedThreadPool();
         //noinspection unchecked
         CommandCallback<Object, Object> callback = mock(CommandCallback.class);
         testSubject = DisruptorCommandBus.builder()
                                          .bufferSize(8)
                                          .producerType(ProducerType.SINGLE)
                                          .waitStrategy(new SleepingWaitStrategy())
-                                         .executor(customExecutor)
                                          .invokerThreadCount(2)
                                          .publisherThreadCount(3)
                                          .defaultCommandCallback(callback)
                                          .build();
         testSubject.dispatch(asCommandMessage("Test"));
-        customExecutor.shutdownNow();
         //noinspection unchecked
         ArgumentCaptor<CommandResultMessage<?>> commandResultMessageCaptor =
                 ArgumentCaptor.forClass(CommandResultMessage.class);
@@ -220,13 +234,11 @@ class DisruptorCommandBusTest {
     }
 
     @Test
-    void eventStreamsDecoratedOnReadAndWrite() throws InterruptedException {
-        ExecutorService customExecutor = Executors.newCachedThreadPool();
+    void eventStreamsDecoratedOnReadAndWrite() {
         testSubject = DisruptorCommandBus.builder()
                                          .bufferSize(8)
                                          .producerType(ProducerType.SINGLE)
                                          .waitStrategy(new SleepingWaitStrategy())
-                                         .executor(customExecutor)
                                          .invokerThreadCount(2)
                                          .publisherThreadCount(3)
                                          .build();
@@ -247,9 +259,6 @@ class DisruptorCommandBusTest {
         testSubject.dispatch(command);
 
         testSubject.stop();
-        assertThat(customExecutor.awaitTermination(250, TimeUnit.MILLISECONDS)).isFalse();
-        customExecutor.shutdown();
-        assertThat(customExecutor.awaitTermination(5, TimeUnit.SECONDS)).isTrue();
 
         // invoked 3 times, 1 during initialization, and 2 for the executed commands
         InOrder inOrder = inOrder(snapshotTrigger);
@@ -275,16 +284,11 @@ class DisruptorCommandBusTest {
     void eventPublicationExecutedWithinTransaction() throws Exception {
         //noinspection unchecked
         MessageHandlerInterceptor<CommandMessage<?>> mockInterceptor = mock(MessageHandlerInterceptor.class);
-        ExecutorService customExecutor = Executors.newCachedThreadPool();
         Transaction mockTransaction = mock(Transaction.class);
         mockTransactionManager = mock(TransactionManager.class);
         when(mockTransactionManager.startTransaction()).thenReturn(mockTransaction);
 
-        dispatchCommands(mockInterceptor, customExecutor, asCommandMessage(new ErrorCommand(aggregateIdentifier)));
-
-        assertThat(customExecutor.awaitTermination(250, TimeUnit.MILLISECONDS)).isFalse();
-        customExecutor.shutdown();
-        assertThat(customExecutor.awaitTermination(5, TimeUnit.SECONDS)).isTrue();
+        dispatchCommands(mockInterceptor, asCommandMessage(new ErrorCommand(aggregateIdentifier)));
 
         verify(mockTransactionManager, times(991)).startTransaction();
         verify(mockTransaction, times(991)).commit();
@@ -296,17 +300,13 @@ class DisruptorCommandBusTest {
     void aggregatesBlacklistedAndRecoveredOnError_WithAutoReschedule() throws Exception {
         //noinspection unchecked
         MessageHandlerInterceptor<CommandMessage<?>> mockInterceptor = mock(MessageHandlerInterceptor.class);
-        ExecutorService customExecutor = Executors.newCachedThreadPool();
         CommandCallback<Object, Object> mockCallback = dispatchCommands(
-                mockInterceptor, customExecutor, asCommandMessage(new ErrorCommand(aggregateIdentifier))
+                mockInterceptor, asCommandMessage(new ErrorCommand(aggregateIdentifier))
         );
-        assertThat(customExecutor.awaitTermination(250, TimeUnit.MILLISECONDS)).isFalse();
-        customExecutor.shutdown();
-        assertThat(customExecutor.awaitTermination(5, TimeUnit.SECONDS)).isTrue();
         //noinspection unchecked
         ArgumentCaptor<CommandResultMessage<Object>> commandResultMessageCaptor =
                 ArgumentCaptor.forClass(CommandResultMessage.class);
-        verify(mockCallback, times(1000)).onResult(any(), commandResultMessageCaptor.capture());
+        verify(mockCallback, timeout(5000).times(1000)).onResult(any(), commandResultMessageCaptor.capture());
         assertThat(commandResultMessageCaptor.getAllValues()
                                              .stream()
                                              .filter(ResultMessage::isExceptional)
@@ -318,19 +318,15 @@ class DisruptorCommandBusTest {
     void aggregatesBlacklistedAndRecoveredOnError_WithoutReschedule() throws Exception {
         //noinspection unchecked
         MessageHandlerInterceptor<CommandMessage<?>> mockInterceptor = mock(MessageHandlerInterceptor.class);
-        ExecutorService customExecutor = Executors.newCachedThreadPool();
 
         CommandCallback<Object, Object> mockCallback = dispatchCommands(
-                mockInterceptor, customExecutor, asCommandMessage(new ErrorCommand(aggregateIdentifier))
+                mockInterceptor, asCommandMessage(new ErrorCommand(aggregateIdentifier))
         );
 
-        assertThat(customExecutor.awaitTermination(250, TimeUnit.MILLISECONDS)).isFalse();
-        customExecutor.shutdown();
-        assertThat(customExecutor.awaitTermination(5, TimeUnit.SECONDS)).isTrue();
         //noinspection unchecked
         ArgumentCaptor<CommandResultMessage<Object>> commandResultMessageCaptor =
                 ArgumentCaptor.forClass(CommandResultMessage.class);
-        verify(mockCallback, times(1000)).onResult(any(), commandResultMessageCaptor.capture());
+        verify(mockCallback, timeout(5000).times(1000)).onResult(any(), commandResultMessageCaptor.capture());
         assertThat(commandResultMessageCaptor.getAllValues()
                                              .stream()
                                              .filter(ResultMessage::isExceptional)
@@ -339,7 +335,6 @@ class DisruptorCommandBusTest {
 
     private CommandCallback<Object, Object> dispatchCommands(
             MessageHandlerInterceptor<CommandMessage<?>> mockInterceptor,
-            ExecutorService customExecutor,
             CommandMessage<ErrorCommand> errorCommand
     ) throws Exception {
         eventStore.storedEvents.clear();
@@ -349,7 +344,6 @@ class DisruptorCommandBusTest {
                                          .bufferSize(8)
                                          .producerType(ProducerType.MULTI)
                                          .waitStrategy(new SleepingWaitStrategy())
-                                         .executor(customExecutor)
                                          .rollbackConfiguration(RollbackConfigurationType.ANY_THROWABLE)
                                          .transactionManager(mockTransactionManager)
                                          .invokerThreadCount(2)

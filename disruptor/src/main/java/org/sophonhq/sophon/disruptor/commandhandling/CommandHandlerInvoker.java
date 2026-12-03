@@ -18,7 +18,6 @@
 package org.sophonhq.sophon.disruptor.commandhandling;
 
 import com.lmax.disruptor.EventHandler;
-import com.lmax.disruptor.LifecycleAware;
 import org.jspecify.annotations.NonNull;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -60,7 +59,7 @@ import static org.sophonhq.sophon.commandhandling.GenericCommandResultMessage.as
  * @author Allard Buijze
  * @since axon-2.0
  */
-public class CommandHandlerInvoker implements EventHandler<CommandHandlingEntry>, LifecycleAware {
+public class CommandHandlerInvoker implements EventHandler<CommandHandlingEntry> {
 
     private static final Logger logger = LoggerFactory.getLogger(CommandHandlerInvoker.class);
     private static final ThreadLocal<CommandHandlerInvoker> CURRENT_INVOKER = new ThreadLocal<>();

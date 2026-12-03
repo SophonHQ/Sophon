@@ -27,6 +27,12 @@ application from Axon Framework 4 to Sophon, read [MIGRATING.md](MIGRATING.md) f
       for the changes to its API and to its Spring Boot starters.
     * If you use the db-scheduler Spring Boot starter, use `db-scheduler-spring-boot-4-starter`. The
       `db-scheduler-spring-boot-starter` artifact is the starter for Spring Boot 3.
+* Sophon 2.0 uses LMAX Disruptor 4. `sophon-configuration` and the Spring Boot starter add it to your application.
+    * If your build declares `com.lmax:disruptor` 3.x, change it to 4.0.0. Sophon 2.0 does not work with Disruptor 3.
+    * If your application uses Log4j 2 asynchronous loggers, use Log4j 2.23.0 or newer. Older Log4j versions do not
+      work with Disruptor 4.
+    * Read the [Disruptor changelog](https://lmax-exchange.github.io/disruptor/changelog.html) for the changes to its
+      API.
 * Upgrade to the latest 1.2.x release first.
 * Compile your application with deprecation warnings enabled (`-Xlint:deprecation`), and replace every deprecated
   Sophon API that it uses. Sophon 2.0 removes every API that 1.x marks as deprecated.
@@ -126,6 +132,12 @@ such a span factory from a `SpanFactory`, use the builder of its default impleme
 | `eventsourcing.eventstore.jdbc.JdbcEventStorageEngine.domainEventFields()` and `trackedEventFields()`                   | `EventSchema.domainEventFields()` and `EventSchema.trackedEventFields()`                |
 | `JdbcEventStorageEngine.setGapTimeout(int)` and `setGapCleaningThreshold(int)`                                          | `gapTimeout(int)` and `gapCleaningThreshold(int)` on `JdbcEventStorageEngine.builder()` |
 | `eventsourcing.snapshotting.RevisionSnapshotFilter(String)`                                                             | `RevisionSnapshotFilter.builder()`                                                      |
+
+#### `sophon-disruptor`
+
+| Removed                                                                    | Use instead                                                                                                                        |
+|----------------------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------------------------|
+| `disruptor.commandhandling.DisruptorCommandBus.Builder.executor(Executor)` | `threadFactory(ThreadFactory)`. The bus also creates its callback threads with this factory, and `stop()` shuts these threads down |
 
 #### `sophon-configuration`
 
