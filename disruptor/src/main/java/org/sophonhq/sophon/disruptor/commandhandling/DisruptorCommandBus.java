@@ -81,6 +81,7 @@ import java.util.concurrent.ExecutionException;
 import java.util.concurrent.Executor;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.ThreadFactory;
 
 import static java.lang.String.format;
 import static org.sophonhq.sophon.commandhandling.GenericCommandResultMessage.asCommandResultMessage;
@@ -183,14 +184,16 @@ public class DisruptorCommandBus implements CommandBus {
      * <li>The {@code invokerThreadCount} defaults to {@code 1}.</li>
      * <li>The {@link Cache} defaults to {@link NoCache#INSTANCE}.</li>
      * <li>The {@link DuplicateCommandHandlerResolver} defaults to {@link DuplicateCommandHandlerResolution#logAndOverride()}.</li>
+     * <li>The {@link ThreadFactory} defaults to a {@link SophonThreadFactory} for the {@code DisruptorCommandBus}
+     * thread group.</li>
      * </ul>
      * The (2) Threads required for command execution are created immediately. Additional threads are used to invoke
      * response callbacks and to initialize a recovery process in the case of errors. The thread creation process can
-     * be specified by providing an {@link Executor}.
+     * be specified by providing a {@link ThreadFactory}.
      * <p>
      * The {@link CommandTargetResolver}, {@link MessageMonitor}, {@link RollbackConfiguration}, {@link ProducerType},
-     * {@link WaitStrategy} and {@link Cache} are a <b>hard requirements</b>. Thus setting them to {@code null} will
-     * result in an {@link SophonConfigurationException}.
+     * {@link WaitStrategy}, {@link Cache} and {@link ThreadFactory} are a <b>hard requirements</b>. Thus setting them
+     * to {@code null} will result in an {@link SophonConfigurationException}.
      * Additionally, the {@code coolingDownPeriod}, {@code publisherThreadCount}, {@code bufferSize} and
      * {@code invokerThreadCount} have a positive number constraint, thus will also result in an
      * SophonConfigurationException if set otherwise.
@@ -203,13 +206,12 @@ public class DisruptorCommandBus implements CommandBus {
 
     /**
      * Instantiate a {@link DisruptorCommandBus} based on the fields contained in the {@link Builder}. The Threads
-     * required for command execution are immediately requested from the Configuration's Executor, if any. Otherwise,
-     * they are created.
+     * required for command execution are immediately created by the Builder's {@link ThreadFactory}.
      * <p>
      * Will assert that the {@link CommandTargetResolver}, {@link MessageMonitor}, {@link RollbackConfiguration}, {@link
-     * ProducerType}, {@link WaitStrategy} and {@link Cache} are not {@code null}. Additional verification is done on
-     * the the {@code coolingDownPeriod}, {@code publisherThreadCount}, {@code bufferSize} and {@code
-     * invokerThreadCount} to check whether they are positive numbers. If any of these checks fails, an {@link
+     * ProducerType}, {@link WaitStrategy}, {@link Cache} and {@link ThreadFactory} are not {@code null}. Additional
+     * verification is done on the the {@code coolingDownPeriod}, {@code publisherThreadCount}, {@code bufferSize} and
+     * {@code invokerThreadCount} to check whether they are positive numbers. If any of these checks fails, an {@link
      * SophonConfigurationException} will be thrown.
      *
      * @param builder the {@link Builder} used to instantiate a {@link DisruptorCommandBus} instance
@@ -221,13 +223,7 @@ public class DisruptorCommandBus implements CommandBus {
         invokerInterceptors = new CopyOnWriteArrayList<>(builder.invokerInterceptors);
         publisherInterceptors = new ArrayList<>(builder.publisherInterceptors);
 
-        Executor executor = builder.executor;
-        if (executor == null) {
-            executorService = Executors.newCachedThreadPool(new SophonThreadFactory("DisruptorCommandBus"));
-            executor = executorService;
-        } else {
-            executorService = null;
-        }
+        executorService = Executors.newCachedThreadPool(builder.threadFactory);
         rescheduleOnCorruptState = builder.rescheduleCommandsOnCorruptState;
         coolingDownPeriod = builder.coolingDownPeriod;
         commandTargetResolver = builder.commandTargetResolver;
@@ -235,7 +231,7 @@ public class DisruptorCommandBus implements CommandBus {
 
         // Configure publisher Threads
         EventPublisher[] publishers = initializePublisherThreads(builder.publisherThreadCount,
-                                                                 executor,
+                                                                 executorService,
                                                                  builder.transactionManager,
                                                                  builder.rollbackConfiguration);
         publisherCount = publishers.length;
@@ -244,7 +240,7 @@ public class DisruptorCommandBus implements CommandBus {
 
         disruptor = new Disruptor<>(CommandHandlingEntry::new,
                                     builder.bufferSize,
-                                    executor,
+                                    builder.threadFactory,
                                     builder.producerType,
                                     builder.waitStrategy);
         // Configure invoker Threads
@@ -549,8 +545,7 @@ public class DisruptorCommandBus implements CommandBus {
 
     /**
      * Shuts down the command bus. It no longer accepts new commands, and finishes processing commands that have already
-     * been published. This method <b>will not</b> shut down any executor that has been provided as part of the Builder
-     * process.
+     * been published. The threads that invoke response callbacks stop after the pending callbacks are invoked.
      */
     public void stop() {
         if (!started) {
@@ -567,9 +562,7 @@ public class DisruptorCommandBus implements CommandBus {
         }
         disruptorShutDown = true;
         disruptor.shutdown();
-        if (executorService != null) {
-            executorService.shutdown();
-        }
+        executorService.shutdown();
     }
 
     @Override
@@ -622,14 +615,16 @@ public class DisruptorCommandBus implements CommandBus {
      * <li>The {@code invokerThreadCount} defaults to {@code 1}.</li>
      * <li>The {@link Cache} defaults to {@link NoCache#INSTANCE}.</li>
      * <li>The {@link DuplicateCommandHandlerResolver} defaults to {@link DuplicateCommandHandlerResolution#logAndOverride()}.</li>
+     * <li>The {@link ThreadFactory} defaults to a {@link SophonThreadFactory} for the {@code DisruptorCommandBus}
+     * thread group.</li>
      * </ul>
      * The (2) Threads required for command execution are created immediately. Additional threads are used to invoke
      * response callbacks and to initialize a recovery process in the case of errors. The thread creation process can
-     * be specified by providing an {@link Executor}.
+     * be specified by providing a {@link ThreadFactory}.
      * <p>
      * The {@link CommandTargetResolver}, {@link MessageMonitor}, {@link RollbackConfiguration}, {@link ProducerType},
-     * {@link WaitStrategy} and {@link Cache} are a <b>hard requirements</b>. Thus setting them to {@code null} will
-     * result in an {@link SophonConfigurationException}.
+     * {@link WaitStrategy}, {@link Cache} and {@link ThreadFactory} are a <b>hard requirements</b>. Thus setting them
+     * to {@code null} will result in an {@link SophonConfigurationException}.
      * Additionally, the {@code coolingDownPeriod}, {@code publisherThreadCount}, {@code bufferSize} and
      * {@code invokerThreadCount} have a positive number constraint, thus will also result in an
      * SophonConfigurationException if set otherwise.
@@ -644,7 +639,7 @@ public class DisruptorCommandBus implements CommandBus {
                 new ArrayList<>();
         private final List<MessageDispatchInterceptor<? super CommandMessage<?>>> dispatchInterceptors =
                 new ArrayList<>();
-        private Executor executor;
+        private ThreadFactory threadFactory = new SophonThreadFactory("DisruptorCommandBus");
         private boolean rescheduleCommandsOnCorruptState = true;
         private long coolingDownPeriod = 1000;
         private CommandTargetResolver commandTargetResolver = AnnotationCommandTargetResolver.builder().build();
@@ -711,21 +706,20 @@ public class DisruptorCommandBus implements CommandBus {
         }
 
         /**
-         * Sets the {@link Executor} that provides the processing resources (Threads) for the components of the {@link
-         * DisruptorCommandBus}. The provided executor must be capable of providing the required number of threads.
-         * Three threads are required immediately at startup and will not be returned until the CommandBus is stopped.
-         * Additional threads are used to invoke callbacks and start a recovery process in case aggregate state has been
-         * corrupted. Failure to do this results in the disruptor hanging at startup, waiting for resources to become
-         * available.
+         * Sets the {@link ThreadFactory} that creates the processing resources (Threads) for the components of the
+         * {@link DisruptorCommandBus}. One thread per invoker and one thread per publisher are created at startup and
+         * run until the CommandBus is stopped. Additional threads are created to invoke callbacks and start a recovery
+         * process in case aggregate state has been corrupted.
          * <p/>
-         * Defaults to {@code null}, causing the DisruptorCommandBus to create the necessary threads itself. In that
-         * case, threads are created in the DisruptorCommandBus ThreadGroup.
+         * Defaults to a {@link SophonThreadFactory} that creates threads in the DisruptorCommandBus ThreadGroup.
          *
-         * @param executor the {@link Executor} that provides the processing resources
+         * @param threadFactory the {@link ThreadFactory} that creates the processing resources
          * @return the current Builder instance, for fluent interfacing
+         * @since sophon-2.0.0
          */
-        public Builder executor(Executor executor) {
-            this.executor = executor;
+        public Builder threadFactory(ThreadFactory threadFactory) {
+            assertNonNull(threadFactory, "ThreadFactory may not be null");
+            this.threadFactory = threadFactory;
             return this;
         }
 
