@@ -355,11 +355,11 @@ Optionally, you can provide a `DisruptorConfiguration` instance, which allows yo
  Finally, you can use the `SleepingWaitStrategy` and `BlockingWaitStrategy` to allow other processes a fair share of CPU.
  The latter is suitable if the Command Bus is not expected to be processing full-time.
  Defaults to the `BlockingWaitStrategy`.
-* `Executor` - sets the Executor that provides the Threads for the `DisruptorCommandBus`.
- This executor must be able to provide at least four threads.
- Three of the threads are claimed by the processing components of the `DisruptorCommandBus`.
+* `ThreadFactory` - sets the ThreadFactory that creates the Threads for the `DisruptorCommandBus`.
+ The `DisruptorCommandBus` creates one thread for each invoker and one thread for each publisher.
+ These threads run until the `DisruptorCommandBus` stops.
  Extra threads are used to invoke callbacks and to schedule retries in case an Aggregate's state is detected to be corrupt.
- Defaults to a `CachedThreadPool` that provides threads from a thread group called `"DisruptorCommandBus"`.
+ Defaults to a factory that creates threads in a thread group called `"DisruptorCommandBus"`.
 * `TransactionManager` - defines the transaction manager that should ensure that the storage and publication of events are executed within a transaction.
 * `InvokerInterceptors` - defines the `CommandHandlerInterceptor`s that are to be used in the invocation process.
  This is the process that calls the actual Command Handler method.
