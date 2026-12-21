@@ -37,8 +37,6 @@
 
         <!-- Database -->
         <mysql-connector-java.version>9.3.0</mysql-connector-java.version>
-        <!-- Scheduling -->
-        <jobrunr.version>9.0.2</jobrunr.version>
         <!-- Build / Plugin -->
         <jacoco-maven.version>0.8.16</jacoco-maven.version>
         <maven-surefire.version>3.7.0</maven-surefire.version>
@@ -232,7 +230,6 @@
         <dependency>
             <groupId>org.jobrunr</groupId>
             <artifactId>jobrunr</artifactId>
-            <version>${jobrunr.version}</version>
             <scope>test</scope>
         </dependency>
         <!-- Testing -->
