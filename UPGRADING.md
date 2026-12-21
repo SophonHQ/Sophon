@@ -22,11 +22,16 @@ application from Axon Framework 4 to Sophon, read [MIGRATING.md](MIGRATING.md) f
           `org.sophonhq.sophon.modelling.saga.repository.jpa.AssociationValueEntry`.
         * Dead-letter queue: `org.sophonhq.sophon.eventhandling.deadletter.jpa.DeadLetterEntry`.
 * If your application uses db-scheduler, move it to db-scheduler 17. Sophon 2.0 runs its tests only on db-scheduler
-  17. db-scheduler 17 does not change its database table.
+    17. db-scheduler 17 does not change its database table.
+
     * Read the [db-scheduler upgrade notes](https://github.com/kagkarlsson/db-scheduler/blob/master/UPGRADING.md)
       for the changes to its API and to its Spring Boot starters.
     * If you use the db-scheduler Spring Boot starter, use `db-scheduler-spring-boot-4-starter`. The
       `db-scheduler-spring-boot-starter` artifact is the starter for Spring Boot 3.
+* If your application uses JobRunr, move it to JobRunr 9.
+    * Read the [JobRunr v9 migration guide](https://www.jobrunr.io/en/guides/migration/v9) for the changes to its API
+      and to its database indexes.
+    * If you use `jobrunr-spring-boot-4-starter`, move it to version 9 too.
 * Sophon 2.0 uses LMAX Disruptor 4. `sophon-configuration` and the Spring Boot starter add it to your application.
     * If your build declares `com.lmax:disruptor` 3.x, change it to 4.0.0. Sophon 2.0 does not work with Disruptor 3.
     * If your application uses Log4j 2 asynchronous loggers, use Log4j 2.23.0 or newer. Older Log4j versions do not
